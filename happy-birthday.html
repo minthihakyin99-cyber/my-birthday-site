@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Happy Birthday</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(255, 62, 169, .45), transparent 18rem),
+        radial-gradient(circle at 82% 14%, rgba(255, 132, 205, .35), transparent 16rem),
+        linear-gradient(180deg, #180016, #07070d 58%, #05050a);
+      color: white;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    body {
+      display: grid;
+      min-height: 100vh;
+      place-items: center;
+      padding: 18px;
+    }
+
+    .preview {
+      position: relative;
+      width: min(100%, 430px);
+      overflow: hidden;
+      border-radius: 18px;
+      background: #05050b;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, .48);
+      aspect-ratio: 576 / 535;
+    }
+
+    .preview img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      user-select: none;
+    }
+
+    .actions {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: linear-gradient(180deg, transparent 0 48%, rgba(0, 0, 0, .45));
+      transition: opacity .25s ease;
+    }
+
+    .actions.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .enter {
+      min-height: 46px;
+      padding: 0 22px;
+      border: 0;
+      border-radius: 999px;
+      color: white;
+      background: linear-gradient(135deg, #ff6caf, #ff3d96);
+      box-shadow: 0 10px 30px rgba(255, 60, 150, .42);
+      font: 800 13px/1 "Segoe UI", Arial, sans-serif;
+      letter-spacing: .3px;
+      cursor: pointer;
+      transform: translateY(82px);
+    }
+
+    .choices {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s ease, transform .25s ease;
+      transform: translateY(10px);
+    }
+
+    .choices.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .choice {
+      min-height: 48px;
+      padding: 7px 6px;
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 12px;
+      color: #ffe8f6;
+      background: rgba(34, 7, 19, .78);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, .26);
+      font: 800 10px/1.15 "Segoe UI", Arial, sans-serif;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+
+    .back {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 36px;
+      height: 36px;
+      display: none;
+      place-items: center;
+      border: 1px solid rgba(255, 255, 255, .25);
+      border-radius: 50%;
+      color: white;
+      background: rgba(0, 0, 0, .42);
+      cursor: pointer;
+    }
+
+    .back.visible {
+      display: grid;
+    }
+
+    @media (max-width: 380px) {
+      body {
+        padding: 12px;
+      }
+
+      .choice {
+        min-height: 44px;
+        font-size: 9px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="preview" id="player" aria-label="Interactive birthday galaxy">
+    <img id="frame" src="english_preview_frames/play_0003.png" alt="Interactive birthday galaxy">
+
+    <div class="actions" id="introActions">
+      <button class="enter" id="enterButton" type="button">ENTER OUR GALAXY</button>
+    </div>
+
+    <div class="choices" id="choices" aria-label="Choose a birthday card">
+      <button class="choice" type="button" data-card="life">LOVE OF<br>MY LIFE</button>
+      <button class="choice" type="button" data-card="you">FOR<br>YOU</button>
+      <button class="choice" type="button" data-card="forever">FOREVER</button>
+    </div>
+
+    <button class="back" id="backButton" type="button" aria-label="Back">‹</button>
+  </main>
+
+  <script>
+    const frame = document.getElementById("frame");
+    const introActions = document.getElementById("introActions");
+    const enterButton = document.getElementById("enterButton");
+    const choices = document.getElementById("choices");
+    const backButton = document.getElementById("backButton");
+    const frameDelay = 250;
+
+    const sequences = {
+      intro: [3, 4, 5, 6],
+      galaxy: [
+        7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+        17, 18, 19, 20, 21, 22, 23, 24, 25,
+        26, 27, 28
+      ],
+      idle: [49, 50, 51, 52, 53],
+      life: [29, 30, 31, 32],
+      you: [35, 36, 37, 38, 39],
+      forever: [44, 45, 46, 47, 48]
+    };
+
+    const allFrames = [...new Set(Object.values(sequences).flat())];
+    allFrames.forEach((number) => {
+      const image = new Image();
+      image.src = source(number);
+    });
+
+    let timer = null;
+    let idleTimer = null;
+
+    function source(number) {
+      return `english_preview_frames/play_${String(number).padStart(4, "0")}.png`;
+    }
+
+    function show(number) {
+      frame.src = source(number);
+    }
+
+    function stop() {
+      clearTimeout(timer);
+      clearInterval(idleTimer);
+      timer = null;
+      idleTimer = null;
+    }
+
+    function play(list, done) {
+      stop();
+      let index = 0;
+      function tick() {
+        show(list[index]);
+        index += 1;
+        if (index < list.length) {
+          timer = setTimeout(tick, frameDelay);
+        } else if (done) {
+          done();
+        }
+      }
+      tick();
+    }
+
+    function showChoices() {
+      backButton.classList.remove("visible");
+      choices.classList.add("visible");
+      let index = 0;
+      idleTimer = setInterval(() => {
+        show(sequences.idle[index % sequences.idle.length]);
+        index += 1;
+      }, frameDelay);
+    }
+
+    enterButton.addEventListener("click", () => {
+      introActions.classList.add("hidden");
+      play(sequences.galaxy, showChoices);
+    });
+
+    choices.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-card]");
+      if (!button) return;
+      choices.classList.remove("visible");
+      backButton.classList.add("visible");
+      play(sequences[button.dataset.card]);
+    });
+
+    backButton.addEventListener("click", () => {
+      stop();
+      showChoices();
+    });
+  </script>
+</body>
+</html>
